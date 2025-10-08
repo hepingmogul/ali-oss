@@ -91,7 +91,10 @@ function build(options, callback) {
         }
         code = minified.code;
       }
-      code = license + `(function(global){${code}})(window)`;
+      // 支持浏览器主线程（window）和 Worker 环境（self）
+      code =
+        license +
+        `(function(global){${code}})(typeof window !== 'undefined' ? window : typeof self !== 'undefined' ? self : this)`;
       callback(null, code);
     });
 }

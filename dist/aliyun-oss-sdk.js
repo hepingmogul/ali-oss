@@ -41751,4 +41751,4 @@ exports.requestWithCallback = function requestWithCallback(url, args, callback) 
 }).call(this)}).call(this,require('_process'),require("buffer").Buffer)
 },{"@babel/runtime/helpers/interopRequireDefault":85,"@babel/runtime/helpers/typeof":99,"_process":567,"buffer":108,"core-js/modules/es.array.concat.js":320,"core-js/modules/es.function.name.js":332,"core-js/modules/es.object.to-string.js":341,"core-js/modules/es.promise.js":345,"core-js/modules/es.regexp.exec.js":349,"core-js/modules/es.string.trim.js":360,"debug":565,"http":568,"https":422,"humanize-ms":423,"url":572,"util":518}]},{},[1])(1)
 });
-})(window)
+})(typeof window !== 'undefined' ? window : typeof self !== 'undefined' ? self : this)

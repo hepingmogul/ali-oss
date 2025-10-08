@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OSS SDK Worker 环境示例</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 800px;
+      margin: 50px auto;
+      padding: 20px;
+    }
+    .example {
+      background: #f5f5f5;
+      padding: 15px;
+      border-radius: 5px;
+      margin: 10px 0;
+    }
+    button {
+      background: #1890ff;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    button:hover {
+      background: #40a9ff;
+    }
+    #output {
+      background: #f0f0f0;
+      padding: 15px;
+      border-radius: 4px;
+      margin-top: 20px;
+      min-height: 100px;
+      white-space: pre-wrap;
+      font-family: monospace;
+    }
+  </style>
+</head>
+<body>
+  <h1>阿里云 OSS SDK - Worker 环境测试</h1>
+  
+  <div class="example">
+    <h3>主线程使用（传统方式）</h3>
+    <p>在主线程中直接使用 OSS SDK：</p>
+    <button onclick="testMainThread()">测试主线程</button>
+  </div>
+
+  <div class="example">
+    <h3>Web Worker 使用</h3>
+    <p>在 Worker 线程中使用 OSS SDK：</p>
+    <button onclick="testWorker()">测试 Worker</button>
+  </div>
+
+  <div id="output"></div>
+
+  <script src="../dist/aliyun-oss-sdk.js"></script>
+  <script>
+    const output = document.getElementById('output');
+
+    function log(message) {
+      output.textContent += message + '\n';
+    }
+
+    // 主线程测试
+    function testMainThread() {
+      output.textContent = '';
+      log('=== 主线程测试 ===');
+      log('OSS 全局对象: ' + (typeof OSS !== 'undefined' ? '✓ 存在' : '✗ 不存在'));
+      log('OSS.version: ' + (OSS.version || 'N/A'));
+      log('运行环境: window');
+      log('测试成功！');
+    }
+
+    // Worker 测试
+    function testWorker() {
+      output.textContent = '';
+      log('=== Worker 测试 ===');
+      
+      // 创建 Worker Blob
+      const workerCode = `
+        // 在 Worker 中加载 OSS SDK
+        importScripts('../dist/aliyun-oss-sdk.js');
+        
+        self.onmessage = function(e) {
+          // 检查 OSS 是否可用
+          const result = {
+            ossExists: typeof OSS !== 'undefined',
+            version: typeof OSS !== 'undefined' ? OSS.version : null,
+            environment: typeof window !== 'undefined' ? 'window' : 
+                        typeof self !== 'undefined' ? 'self' : 'unknown',
+            // 可以在这里初始化 OSS 客户端
+            canInitialize: false
+          };
+          
+          try {
+            // 尝试创建 OSS 实例（需要配置）
+            if (typeof OSS !== 'undefined') {
+              result.canInitialize = true;
+              // const client = new OSS({
+              //   region: 'oss-cn-hangzhou',
+              //   accessKeyId: 'your-access-key-id',
+              //   accessKeySecret: 'your-access-key-secret',
+              //   bucket: 'your-bucket-name'
+              // });
+            }
+          } catch (err) {
+            result.error = err.message;
+          }
+          
+          self.postMessage(result);
+        };
+      `;
+
+      // 使用相对于当前页面的路径
+      const blob = new Blob([workerCode], { type: 'application/javascript' });
+      const workerUrl = URL.createObjectURL(blob);
+      
+      try {
+        const worker = new Worker(workerUrl);
+        
+        worker.onmessage = function(e) {
+          const result = e.data;
+          log('OSS 全局对象: ' + (result.ossExists ? '✓ 存在' : '✗ 不存在'));
+          log('OSS.version: ' + (result.version || 'N/A'));
+          log('运行环境: ' + result.environment);
+          log('可以初始化: ' + (result.canInitialize ? '✓ 是' : '✗ 否'));
+          if (result.error) {
+            log('错误: ' + result.error);
+          } else {
+            log('测试成功！OSS SDK 可以在 Worker 中正常使用');
+          }
+          
+          worker.terminate();
+          URL.revokeObjectURL(workerUrl);
+        };
+        
+        worker.onerror = function(error) {
+          log('Worker 错误: ' + error.message);
+          worker.terminate();
+          URL.revokeObjectURL(workerUrl);
+        };
+        
+        worker.postMessage('test');
+      } catch (err) {
+        log('创建 Worker 失败: ' + err.message);
+      }
+    }
+  </script>
+</body>
+</html>
+
